@@ -74,6 +74,12 @@ This project uses Tailwind CSS for styling. The configuration can be found in `t
 
 Drizzle ORM is a lightweight and easy-to-use ORM for Node.js. It simplifies database interactions with a straightforward API and supports multiple databases. In the KindFi monorepo, Drizzle ORM helps manage shared database access across services, reducing complexity and making the application easier to maintain and extend. Using Drizzle ORM for admin actions avoids overloading Supabase with requests, ensuring efficient database operations.
 
+## Community Q&A Restrictions
+
+- Only authenticated (logged-in) users can post questions, answers, or replies in the Community Q&A section.
+- Guest/anonymous commenting is no longer supported for security and moderation reasons.
+- If you are not logged in, you will be prompted to sign in before participating in discussions.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
