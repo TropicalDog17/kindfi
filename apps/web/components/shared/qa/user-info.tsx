@@ -16,37 +16,19 @@ export function UserInfo({
 	createdAt,
 	size = 'md',
 }: UserInfoProps) {
-	if (!authorData) {
+	if (!authorData || !('display_name' in authorData)) {
 		return null
 	}
 
+	const profile = authorData as ProfileRow
 	const avatarSize = size === 'sm' ? 'h-6 w-6' : 'h-8 w-8'
 	const iconSize = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4'
 	const nameSize = size === 'sm' ? 'text-sm' : 'text-base'
 	const timeSize = size === 'sm' ? 'text-xs' : 'text-sm'
-
-	// Narrow union: profile row vs guest shape
-	let avatarUrl: string | null = null
-	let displayName: string = ''
-	let role: string | undefined
-
-	if ('display_name' in authorData) {
-		const profile = authorData as ProfileRow
-		avatarUrl = profile.image_url
-		displayName = profile.display_name || `User ${profile.id.substring(0, 6)}`
-		role = profile.role
-	} else {
-		// guest shape
-		displayName =
-			authorData.full_name || `User ${authorData.id.substring(0, 6)}`
-	}
-
-	// Accessible alt text: prefer real names; fall back to a generic label if none provided
-	const directName =
-		'display_name' in authorData
-			? (authorData as ProfileRow).display_name
-			: authorData.full_name
-	const nameForAlt = directName?.trim()
+	const avatarUrl = profile.image_url
+	const displayName = profile.display_name || `User ${profile.id.substring(0, 6)}`
+	const role = profile.role
+	const nameForAlt = displayName?.trim()
 	const avatarAltText = nameForAlt ? `Avatar of ${nameForAlt}` : 'User avatar'
 
 	return (
