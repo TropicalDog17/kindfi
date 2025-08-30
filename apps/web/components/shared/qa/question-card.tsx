@@ -70,7 +70,7 @@ export function QuestionCard({
 						{(question.metadata?.is_resolved as boolean) && (
 							<Badge variant="secondary" className="bg-green-50 text-green-700">
 								<CheckCircle className="mr-1 h-3 w-3" aria-hidden="true" />
-								Resolved \t \t
+								Resolved
 							</Badge>
 						)}
 					</div>
@@ -104,7 +104,7 @@ export function QuestionCard({
 							size="sm"
 							className="rounded-full"
 							onClick={() => onMarkResolved(question.id)}
-							disabled={!!markResolvedPending}
+							disabled={!!markResolvedPending || !effectiveUser}
 							aria-label="Mark question as resolved"
 						>
 							{markResolvedPending ? (
@@ -151,7 +151,7 @@ export function QuestionCard({
 															className="mt-2 flex items-center gap-1"
 															onClick={() => onStartReplying(answer.id)}
 															aria-label="Reply to this answer"
-															disabled={!!isGuestLimitReached}
+															disabled={isGuestLimitReached}
 														>
 															<Reply className="h-3 w-3" aria-hidden="true" />
 															Reply
@@ -210,7 +210,8 @@ export function QuestionCard({
 															onClick={() => onSubmitReply(answer.id)}
 															disabled={
 																!replyContent[answer.id]?.trim() ||
-																!!submitReplyPending
+																!!submitReplyPending ||
+																isGuestLimitReached
 															}
 															aria-label="Post your reply"
 														>
@@ -256,7 +257,7 @@ export function QuestionCard({
 										disabled={
 											!replyContent[question.id]?.trim() ||
 											!!submitAnswerPending ||
-											!!isGuestLimitReached
+											isGuestLimitReached
 										}
 										aria-label="Submit your answer"
 									>
