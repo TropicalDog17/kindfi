@@ -27,18 +27,9 @@ import type {
 	CommentWithAnswers,
 	QAClientProps,
 } from '~/lib/types/qa/types'
-import {
-	buildQuestionThreads,
-	getGuestRemainingComments as utilGetGuestRemainingComments,
-	getGuestUserId as utilGetGuestUserId,
-	incrementGuestCommentCount as utilIncrementGuestCommentCount,
-	resetGuestCommentCount as utilResetGuestCommentCount,
-} from '~/lib/utils/qa'
+import { buildQuestionThreads } from '~/lib/utils/qa'
 
 // Helper functions moved to utils/qa
-const getGuestUserId = utilGetGuestUserId
-const getGuestRemainingComments = () => utilGetGuestRemainingComments()
-const incrementGuestCommentCount = utilIncrementGuestCommentCount
 
 // Client component that uses the initial data from the server
 export default function QAClient({
@@ -60,8 +51,6 @@ export default function QAClient({
 		CommentWithAnswers[]
 	>([])
 	const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false)
-	const [guestUserId, setGuestUserId] = useState<string | null>(null)
-	const [guestRemainingComments, setGuestRemainingComments] = useState(3)
 	const [isRealtimeEnabled, setIsRealtimeEnabled] = useState(true)
 	const [realtimeActivity, setRealtimeActivity] = useState(false)
 	const [realtimeStatus, setRealtimeStatus] = useState<string | null>(null)
@@ -69,23 +58,7 @@ export default function QAClient({
 		TypedSupabaseClient['channel']
 	> | null>(null)
 
-	useEffect(() => {
-		if (!currentUser) {
-			const userId = getGuestUserId()
-			setGuestUserId(userId)
-			setGuestRemainingComments(getGuestRemainingComments())
-		}
-	}, [currentUser])
-
-	const effectiveUser =
-		currentUser ||
-		(guestUserId
-			? {
-					id: guestUserId,
-					full_name: 'Guest User',
-					is_team_member: false,
-				}
-			: null)
+	const effectiveUser = currentUser
 
 	const { data: questions, refresh: refetchQuestions } = useSupabaseQuery<
 		CommentData[]
@@ -270,55 +243,19 @@ export default function QAClient({
 		subscriptionRef.current = null
 	}, [isRealtimeEnabled, projectId, queryClient, effectiveUser?.id])
 
-	const checkGuestCommentLimit = () => {
-		if (currentUser) return true // Logged in users don't have limits
+	const handleGoToLogin = () => {
+		router.push('/login')
+	}
 
-		const remaining = getGuestRemainingComments()
-		if (remaining <= 0) {
+	// All comment actions require authentication
+	const requireAuth = () => {
+		if (!effectiveUser) {
 			setIsLoginDialogOpen(true)
 			return false
 		}
 		return true
 	}
 
-	const handleGuestCommentSuccess = () => {
-		if (!currentUser) {
-			const newCount = incrementGuestCommentCount()
-			setGuestRemainingComments(Math.max(0, 3 - newCount))
-		}
-	}
-
-	const handleGoToLogin = () => {
-		router.push('/login')
-	}
-
-	const handleContinueAsGuest = () => {
-		setIsLoginDialogOpen(false)
-
-		// Reset the guest comment count to allow 3 more comments
-		utilResetGuestCommentCount()
-		setGuestRemainingComments(3)
-	}
-
-	const handleManualRefresh = () => {
-		refetchQuestions()
-		setRealtimeActivity(true)
-		setTimeout(() => setRealtimeActivity(false), 1000)
-		setRealtimeStatus('Q&A refreshed')
-		setTimeout(() => setRealtimeStatus(null), 3000)
-	}
-
-	const toggleRealtime = () => {
-		setIsRealtimeEnabled(!isRealtimeEnabled)
-		setRealtimeStatus(
-			isRealtimeEnabled
-				? 'Real-time updates disabled'
-				: 'Real-time updates enabled',
-		)
-		setTimeout(() => setRealtimeStatus(null), 3000)
-	}
-
-	// Mutation for submitting a new question
 	const submitQuestionMutation = useMutation({
 		mutationFn: async (questionContent: string) => {
 			if (!effectiveUser?.id) throw new Error('User ID is required')
@@ -337,8 +274,6 @@ export default function QAClient({
 			return json.data as Tables<'comments'>
 		},
 		onSuccess: (newQuestion) => {
-			handleGuestCommentSuccess()
-
 			queryClient.setQueryData(
 				['supabase', 'projectQuestions', projectId],
 				(oldData: CommentData[] | undefined) => {
@@ -389,8 +324,6 @@ export default function QAClient({
 			return { data: json.data as Tables<'comments'>, questionId }
 		},
 		onSuccess: ({ questionId }) => {
-			handleGuestCommentSuccess()
-
 			setReplyContent((prev) => {
 				const updated = { ...prev }
 				delete updated[questionId]
@@ -442,8 +375,6 @@ export default function QAClient({
 			return json.data as Tables<'comments'>
 		},
 		onSuccess: () => {
-			handleGuestCommentSuccess()
-
 			// Clear reply state
 			setReplyContent({})
 			setReplyingTo(null)
@@ -517,18 +448,12 @@ export default function QAClient({
 	})
 
 	const handleSubmitQuestion = () => {
-		if (!newQuestion.trim() || !effectiveUser) return
-
-		if (!checkGuestCommentLimit()) return
-
+		if (!newQuestion.trim() || !requireAuth()) return
 		submitQuestionMutation.mutate(newQuestion)
 	}
 
 	const handleSubmitAnswer = (questionId: string) => {
-		if (!replyContent[questionId]?.trim() || !effectiveUser) return
-
-		if (!checkGuestCommentLimit()) return
-
+		if (!replyContent[questionId]?.trim() || !requireAuth()) return
 		submitAnswerMutation.mutate({
 			questionId,
 			answerContent: replyContent[questionId],
@@ -536,10 +461,7 @@ export default function QAClient({
 	}
 
 	const handleSubmitReply = (answerId: string) => {
-		if (!replyContent[answerId]?.trim() || !effectiveUser) return
-
-		if (!checkGuestCommentLimit()) return
-
+		if (!replyContent[answerId]?.trim() || !requireAuth()) return
 		submitReplyMutation.mutate({
 			answerId,
 			replyContent: replyContent[answerId],
@@ -667,19 +589,18 @@ export default function QAClient({
 				</div>
 			)}
 
-			{!currentUser && guestRemainingComments > 0 && (
+			{/* Show login prompt if not authenticated */}
+			{!currentUser && (
 				<Alert
 					variant="default"
 					className="mb-6 text-blue-700 bg-blue-50 border-blue-200"
 				>
 					<AlertTitle className="flex gap-2 items-center">
-						<UserIcon className="w-4 h-4" />
-						Guest Mode
+						<LogIn className="w-4 h-4" />
+						Sign in required
 					</AlertTitle>
 					<AlertDescription>
-						You&apos;re currently browsing as a guest. You have{' '}
-						{guestRemainingComments} comment
-						{guestRemainingComments !== 1 ? 's' : ''} remaining.
+						You must be logged in to ask questions, answer, or reply.
 						<Button
 							variant="link"
 							onClick={handleGoToLogin}
@@ -687,30 +608,7 @@ export default function QAClient({
 						>
 							Log in
 						</Button>{' '}
-						to participate without limits.
-					</AlertDescription>
-				</Alert>
-			)}
-
-			{!currentUser && guestRemainingComments === 0 && (
-				<Alert
-					variant="default"
-					className="mb-6 text-yellow-700 bg-yellow-50 border-yellow-200"
-				>
-					<AlertTitle className="flex gap-2 items-center">
-						<LogIn className="w-4 h-4" />
-						Comment Limit Reached
-					</AlertTitle>
-					<AlertDescription>
-						You&apos;ve reached the guest comment limit.
-						<Button
-							variant="link"
-							onClick={handleGoToLogin}
-							className="p-0 ml-1 h-auto font-medium text-yellow-700 underline"
-						>
-							Log in
-						</Button>{' '}
-						to continue participating or reset your guest session.
+						to participate in the discussion.
 					</AlertDescription>
 				</Alert>
 			)}
@@ -721,7 +619,7 @@ export default function QAClient({
 					onChange={setNewQuestion}
 					onSubmit={handleSubmitQuestion}
 					isSubmitting={submitQuestionMutation.isPending}
-					isDisabled={!currentUser && guestRemainingComments === 0}
+					isDisabled={!currentUser}
 				/>
 
 				<Separator className="my-6" />
@@ -749,9 +647,7 @@ export default function QAClient({
 									onSubmitAnswer={handleSubmitAnswer}
 									submitAnswerPending={submitAnswerMutation.isPending}
 									submitReplyPending={submitReplyMutation.isPending}
-									isGuestLimitReached={
-										!currentUser && guestRemainingComments === 0
-									}
+									isGuestLimitReached={!currentUser}
 								/>
 							))}
 						</div>
