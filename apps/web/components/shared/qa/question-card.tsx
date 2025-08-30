@@ -8,7 +8,7 @@ import {
 	MessageCircle,
 	Reply,
 } from 'lucide-react'
-import { Badge } from '~/components/base/badge'
+import { Badge, type BadgeProps } from '~/components/base/badge'
 import { Button } from '~/components/base/button'
 import {
 	Card,
@@ -18,6 +18,7 @@ import {
 } from '~/components/base/card'
 import { Textarea } from '~/components/base/textarea'
 import type { CommentWithAnswers, UserData } from '~/lib/types/qa/types'
+import type { ChangeEvent, JSX } from 'react'
 import { UserInfo } from './user-info'
 
 export interface QuestionCardProps {
@@ -68,7 +69,7 @@ export function QuestionCard({
 					/>
 					<div className="flex items-center gap-2">
 						{(question.metadata?.is_resolved as boolean) && (
-							<Badge variant="secondary" className="bg-green-50 text-green-700">
+							<Badge variant="secondary" as const className="bg-green-50 text-green-700">
 								<CheckCircle className="mr-1 h-3 w-3" aria-hidden="true" />
 								Resolved
 							</Badge>
@@ -188,7 +189,7 @@ export function QuestionCard({
 												<div className="pl-4 border-l-2 border-gray-100 py-2">
 													<Textarea
 														value={replyContent[answer.id] || ''}
-														onChange={(e) =>
+														onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
 															onReplyChange(answer.id, e.target.value)
 														}
 														placeholder="Write a reply..."
@@ -245,7 +246,7 @@ export function QuestionCard({
 								<h4 className="text-base font-medium mb-2">Add Your Answer</h4>
 								<Textarea
 									value={replyContent[question.id] || ''}
-									onChange={(e) => onReplyChange(question.id, e.target.value)}
+									onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onReplyChange(question.id, e.target.value)}
 									placeholder="Write your answer here..."
 									className="min-h-20 text-sm w-full bg-white mb-2"
 								/>
